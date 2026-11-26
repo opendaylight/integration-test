@@ -8,8 +8,8 @@ Documentation       Basic tests for iBGP peers.
 ...                 and is available at http://www.eclipse.org/legal/epl-v10.html
 ...
 ...                 Test suite performs basic iBGP functional test case for
-...                 carrying LSP State Information in BGP as described in
-...                 http://tools.ietf.org/html/draft-ietf-idr-te-lsp-distribution-03
+...                 carrying BGP-LS information: play.py advertises an SRv6 SID NLRI
+...                 as described in https://www.rfc-editor.org/rfc/rfc9514
 
 Library             OperatingSystem
 Library             RequestsLibrary
@@ -47,7 +47,8 @@ ${CONFIG_SESSION}               config-session
 ${SKIP_PARAMS}                  --skipattr
 ${RIB_INSTANCE}                 example-bgp-rib
 ${PROTOCOL_OPENCONFIG}          ${RIB_INSTANCE}
-${ROUTE_KEY}                    AAUAFQcAAAAAAAAAAQECAwQAAQABBQYHCA==
+${LS_IDENTIFIER}                1
+${SRV6_SID}                     2001:db8::1
 
 
 *** Test Cases ***
@@ -143,7 +144,11 @@ TC2_Connect_BGP_Peer
 TC2_Check_Example_Bgp_Rib
     [Documentation]    Check RIB for linkstate-route(s) and check all of their attributes.
     [Tags]    critical
-    &{mapping}    BuiltIn.Create_Dictionary    IP=${TOOLS_SYSTEM_IP}    ROUTE_KEY=${ROUTE_KEY}
+    &{mapping}    BuiltIn.Create_Dictionary
+    ...    IP=${TOOLS_SYSTEM_IP}
+    ...    IDENTIFIER=${LS_IDENTIFIER}
+    ...    ROUTER_ID=${ROUTER_ID}
+    ...    ROUTE_KEY=${ROUTE_KEY}
     BuiltIn.Wait_Until_Keyword_Succeeds
     ...    ${DEFAULT_RIB_CHECK_TIMEOUT}
     ...    ${DEFAULT_RIB_CHECK_PERIOD}
@@ -185,3 +190,17 @@ Setup_Everything
     SSHLibrary.Put_File    ${CURDIR}/../../../../tools/fastbgp/play.py
     RequestsLibrary.Create_Session    ${CONFIG_SESSION}    http://${ODL_SYSTEM_IP}:${RESTCONFPORT}    auth=${AUTH}
     KarafKeywords.Setup_Karaf_Keywords
+    Compute_Srv6_Sid_Route_Key
+
+Compute_Srv6_Sid_Route_Key
+    [Documentation]    Compute the IGP Router-ID and the route key of the SRv6 SID NLRI sent by play.py.
+    ...    play.py sends its own IP as IGP Router-ID, so both depend on TOOLS_SYSTEM_IP.
+    ...    The route key is the base64 encoded NLRI: type 6, length 49, Protocol-ID Direct,
+    ...    the identifier, Local Node Descriptors (AS 64496, IGP Router-ID) and
+    ...    the SRv6 SID Information TLV (518) carrying the SID.
+    ${router_id}    BuiltIn.Evaluate    int(ipaddress.IPv4Address("${TOOLS_SYSTEM_IP}"))    modules=ipaddress
+    ${route_key}    BuiltIn.Evaluate
+    ...    base64.b64encode(struct.pack(">HHBQ", 6, 49, 4, ${LS_IDENTIFIER}) + struct.pack(">HHHHIHH", 256, 16, 512, 4, 64496, 515, 4) + ipaddress.IPv4Address("${TOOLS_SYSTEM_IP}").packed + struct.pack(">HH", 518, 16) + ipaddress.IPv6Address("${SRV6_SID}").packed).decode()
+    ...    modules=base64,struct,ipaddress
+    BuiltIn.Set_Suite_Variable    ${ROUTER_ID}    ${router_id}
+    BuiltIn.Set_Suite_Variable    ${ROUTE_KEY}    ${route_key}
