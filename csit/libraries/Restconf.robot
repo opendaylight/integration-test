@@ -1,5 +1,6 @@
 *** Settings ***
-Resource            ../variables/Variables.robot
+Resource    ../variables/Variables.robot
+
 
 *** Keywords ***
 Generate URI
