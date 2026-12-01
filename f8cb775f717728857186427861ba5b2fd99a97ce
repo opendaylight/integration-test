@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "50b6de6a_7feb9ebe",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 5
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 8907
+      },
+      "writtenOn": "2026-12-01T08:09:32Z",
+      "side": 1,
+      "message": "I have tested these changes on the userfeatures suite (which includes `ibg_peer_lsp.robot` tests).\n\nBefore:\nhttps://jenkins.opendaylight.org/sandbox/view/All/job/bgpcep-csit-1node-userfeatures-all-manganese/24/\nhttps://jenkins.opendaylight.org/sandbox/view/All/job/bgpcep-csit-1node-userfeatures-all-chromium/9/\n\nAfter:\nhttps://jenkins.opendaylight.org/sandbox/view/All/job/bgpcep-csit-1node-userfeatures-all-manganese/25/\nhttps://jenkins.opendaylight.org/sandbox/view/All/job/bgpcep-csit-1node-userfeatures-all-chromium/10/\n\nOn chromium it is still failing on the wrong route-key, \n```\n-    \"route-key\": \"AAYAMQQAAAAAAAAAAQEAABACAAAEAAD78AIDAAQKHqouAgYAECABDbgAAAAAAAAAAAAAAAE\u003d\",\n+    \"route-key\": \"AAYAIQQAAAAAAAAAAQEAABACAAAEAAD78AIDAAQKHqouAgYAAA\u003d\u003d\",\n```\nPlease see https://lf-opendaylight.atlassian.net/browse/BGPCEP-1134",
+      "revId": "f8cb775f717728857186427861ba5b2fd99a97ce",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    }
+  ]
+}
