@@ -55,7 +55,7 @@ Close_Source_Connection
 
 Open_Sink_Connection
     [Documentation]    Open sink part of netty replicate connection on specific node.
-    [Arguments]    ${sink_member_index}=@{DEFAULT_NETTY_SINK_NODE_INDEXES}[0]    ${source_member_index}=${DEFAULT_NETTY_SOURCE_NODE_INDEX}
+    [Arguments]    ${sink_member_index}=${DEFAULT_NETTY_SINK_NODE_INDEXES}[0]    ${source_member_index}=${DEFAULT_NETTY_SOURCE_NODE_INDEX}
     ${replicate_source_ip}=    ClusterManagement.Resolve_Ip_Address_For_Member    ${source_member_index}
     KarafKeywords.Execute_Controller_Karaf_Command_On_Background
     ...    config:edit org.opendaylight.mdsal.replicate.netty.sink
@@ -70,7 +70,7 @@ Open_Sink_Connection
 
 Close_Sink_Connection
     [Documentation]    Close sink part of netty replicate connection on specific node.
-    [Arguments]    ${sink_member_index}=@{DEFAULT_NETTY_SINK_NODE_INDEXES}[0]
+    [Arguments]    ${sink_member_index}=${DEFAULT_NETTY_SINK_NODE_INDEXES}[0]
     KarafKeywords.Execute_Controller_Karaf_Command_On_Background
     ...    config:edit org.opendaylight.mdsal.replicate.netty.sink
     ...    member_index=${sink_member_index}

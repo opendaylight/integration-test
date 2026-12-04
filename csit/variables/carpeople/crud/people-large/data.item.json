@@ -1,0 +1,7 @@
+   {
+    "id": "localhost/people/person_id_$i",
+    "gender": "gender_$j",
+    "age": $j,
+    "address": "address_${i}_$PADDING",
+    "contactNo": "contact_$i"
+   }
