@@ -20,6 +20,8 @@ Default Tags        3node    critical    netty-replicate
 
 *** Variables ***
 ${CARPEOPLE_DEV_FOLDER}             ${CURDIR}/../../../variables/carpeople/crud
+${LARGE_DATA_ITEMS}                 ${3000}
+${LARGE_DATA_PADDING_LENGTH}        ${1000}
 ${ADDITIONAL_SOURCE_NODE_INDEX}     ${3}
 @{MULTIPLE_SINK_NODES_INDEXES}      ${2}    ${3}
 
@@ -95,6 +97,35 @@ Sink_Catch_Up_To_Changes_After_Opening_Connection
     ...    ${CARPEOPLE_DEV_FOLDER}/people
     ...    session=${netty_sink_session_alias}
     ...    iterations=${5}
+
+Sink_Catch_Up_To_Initial_Data_Over_1_MiB
+    [Documentation]    Initial data larger than one maximum-size replication message (1 MiB),
+    ...    written on the source before the sink connects, should be fully replicated to the sink.
+    NettyReplication.Open_Source_Connection
+    ${padding} =    BuiltIn.Evaluate    "x" * ${LARGE_DATA_PADDING_LENGTH}
+    &{mapping} =    BuiltIn.Create_Dictionary    PADDING=${padding}
+    ${netty_source_session_alias} =    Resolve_Http_Session_For_Member
+    ...    member_index=${DEFAULT_NETTY_SOURCE_NODE_INDEX}
+    TemplatedRequests.Put_As_Json_Templated
+    ...    ${CARPEOPLE_DEV_FOLDER}/people-large
+    ...    mapping=${mapping}
+    ...    session=${netty_source_session_alias}
+    ...    iterations=${LARGE_DATA_ITEMS}
+    ...    http_timeout=60
+    Verify_Config_Is_Present
+    ...    ${CARPEOPLE_DEV_FOLDER}/people-large
+    ...    session=${netty_source_session_alias}
+    ...    mapping=${mapping}
+    ...    iterations=${LARGE_DATA_ITEMS}
+    NettyReplication.Open_Sink_Connection
+    ${netty_sink_session_alias} =    Resolve_Http_Session_For_Member
+    ...    member_index=@{DEFAULT_NETTY_SINK_NODE_INDEXES}[0]
+    Verify_Config_Is_Present
+    ...    ${CARPEOPLE_DEV_FOLDER}/people-large
+    ...    session=${netty_sink_session_alias}
+    ...    mapping=${mapping}
+    ...    iterations=${LARGE_DATA_ITEMS}
+    ...    retries=20x
 
 Reconnect_After_Lost_Connection
     [Documentation]    Test if sink sucessfuly reconnects after lost connection and if changes made during lost connection are present on reconnected sink's datastore.
@@ -211,9 +242,11 @@ Put_Config_And_Verify
 Verify_Config_Is_Present
     [Documentation]    Verify config is present on target node datastore by using templated request.
     [Arguments]    ${template_folder}    ${session}    ${mapping}={}    ${iterations}=${1}    ${iter_j_offset}=${0}
+    ...    ${retries}=10x
     BuiltIn.Should_Not_Be_Empty    ${session}    Could not verify, session to node is not opened
-    BuiltIn.Wait_Until_Keyword_Succeeds    10x    3s    TemplatedRequests.Get_As_Json_Templated    ${template_folder}
-    ...    verify=True    session=${session}    iterations=${iterations}    iter_j_offset=${iter_j_offset}
+    BuiltIn.Wait_Until_Keyword_Succeeds    ${retries}    3s    TemplatedRequests.Get_As_Json_Templated    ${template_folder}
+    ...    mapping=${mapping}    verify=True    session=${session}    iterations=${iterations}
+    ...    iter_j_offset=${iter_j_offset}    log_response=False
 
 Delete_Config_And_Verify
     [Documentation]    Request delete config on netty replicate source and verify changes has been made on both source and sink.
