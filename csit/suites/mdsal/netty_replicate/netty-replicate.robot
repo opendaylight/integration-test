@@ -134,7 +134,7 @@ Sink_Catch_Up_To_Initial_Data_Over_1_MiB
 Reconnect_After_Lost_Connection
     [Documentation]    Test if sink sucessfuly reconnects after lost connection and if changes made during lost connection are present on reconnected sink's datastore.
     NettyReplication.Setup_Netty_Replication
-    ClusterManagement.Isolate_Member_From_List_Or_All    ${DEFAULT_NETTY_SINK_NODE_INDEXES}[0]
+    Isolate_Sink_In_Both_Directions    ${DEFAULT_NETTY_SINK_NODE_INDEXES}[0]
     &{mapping} =    BuiltIn.Create_Dictionary
     Put_Config_And_Verify    ${CARPEOPLE_DEV_FOLDER}/people    sink_node_indexes=@{EMPTY}    iterations=${5}
     ${netty_sink_session_alias} =    Resolve_Http_Session_For_Member
@@ -143,7 +143,7 @@ Reconnect_After_Lost_Connection
     ...    ${CARPEOPLE_DEV_FOLDER}/people
     ...    session=${netty_sink_session_alias}
     ...    wait_time=5s
-    ClusterManagement.Rejoin_Member_From_List_Or_All    ${DEFAULT_NETTY_SINK_NODE_INDEXES}[0]
+    Rejoin_Sink_In_Both_Directions    ${DEFAULT_NETTY_SINK_NODE_INDEXES}[0]
     Verify_Config_Is_Present
     ...    ${CARPEOPLE_DEV_FOLDER}/people
     ...    session=${netty_sink_session_alias}
@@ -206,10 +206,30 @@ Teardown_Test
 
 Teardown_Isolation_Test
     [Documentation]    Tear down test when isolation is used. Additionally to traditional teardown resets iptables rules set during isolation.
+    ClusterManagement.Flush_Iptables_From_List_Or_All
     FOR    ${member_index}    IN    @{ClusterManagement__member_index_list}
         ClusterManagement.Rejoin_Member_From_List_Or_All    ${member_index}
     END
     Teardown_Test
+
+Isolate_Sink_In_Both_Directions
+    [Documentation]    Drop traffic from the sink to all other members and from the source to the sink,
+    ...    so that no replication data reaches the sink while it is isolated.
+    [Arguments]    ${sink_member_index}    ${source_member_index}=${DEFAULT_NETTY_SOURCE_NODE_INDEX}
+    ClusterManagement.Isolate_Member_From_List_Or_All    ${sink_member_index}
+    ${source_ip} =    ClusterManagement.Resolve_Ip_Address_For_Member    ${source_member_index}
+    ClusterManagement.Run_Bash_Command_On_Member
+    ...    command=sudo /sbin/iptables -I INPUT -s ${source_ip} -j DROP
+    ...    member_index=${sink_member_index}
+
+Rejoin_Sink_In_Both_Directions
+    [Documentation]    Remove the rules that isolate the sink, so that traffic flows again in both directions.
+    [Arguments]    ${sink_member_index}    ${source_member_index}=${DEFAULT_NETTY_SOURCE_NODE_INDEX}
+    ${source_ip} =    ClusterManagement.Resolve_Ip_Address_For_Member    ${source_member_index}
+    ClusterManagement.Run_Bash_Command_On_Member
+    ...    command=sudo /sbin/iptables -D INPUT -s ${source_ip} -j DROP
+    ...    member_index=${sink_member_index}
+    ClusterManagement.Rejoin_Member_From_List_Or_All    ${sink_member_index}
 
 Clear_Data_On_All_Nodes_And_Restart
     [Documentation]    Clear data after stoping all members and then restart all members.
