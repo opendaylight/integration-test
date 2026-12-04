@@ -20,6 +20,8 @@ Default Tags        3node    critical    netty-replicate
 
 *** Variables ***
 ${CARPEOPLE_DEV_FOLDER}             ${CURDIR}/../../../variables/carpeople/crud
+${LARGE_DATA_ITEMS}                 ${3000}
+${LARGE_DATA_PADDING_LENGTH}        ${1000}
 ${ADDITIONAL_SOURCE_NODE_INDEX}     ${3}
 @{MULTIPLE_SINK_NODES_INDEXES}      ${2}    ${3}
 
@@ -57,7 +59,7 @@ Replicate_Multiple_Changes_to_Config
 Replicate_Multiple_Changes_to_Multiple_Sinks
     [Documentation]    CRUD configuration changes done on source node should be replicated on multiple sink nodes.
     NettyReplication.Setup_Netty_Replication
-    ...    source_memeber_index=${DEFAULT_NETTY_SOURCE_NODE_INDEX}
+    ...    source_member_index=${DEFAULT_NETTY_SOURCE_NODE_INDEX}
     ...    sink_members_indexes=@{MULTIPLE_SINK_NODES_INDEXES}
     &{mapping_1} =    BuiltIn.Create_Dictionary
     Put_Config_And_Verify
@@ -85,7 +87,7 @@ Sink_Catch_Up_To_Changes_After_Opening_Connection
     &{mapping} =    BuiltIn.Create_Dictionary
     Put_Config_And_Verify    ${CARPEOPLE_DEV_FOLDER}/people    sink_node_indexes=@{EMPTY}    iterations=${5}
     ${netty_sink_session_alias} =    Resolve_Http_Session_For_Member
-    ...    member_index=@{DEFAULT_NETTY_SINK_NODE_INDEXES}[0]
+    ...    member_index=${DEFAULT_NETTY_SINK_NODE_INDEXES}[0]
     Verify_Config_Is_Not_Present
     ...    ${CARPEOPLE_DEV_FOLDER}/people
     ...    session=${netty_sink_session_alias}
@@ -96,19 +98,52 @@ Sink_Catch_Up_To_Changes_After_Opening_Connection
     ...    session=${netty_sink_session_alias}
     ...    iterations=${5}
 
+Sink_Catch_Up_To_Initial_Data_Over_1_MiB
+    [Documentation]    Initial data larger than one maximum-size replication message (1 MiB),
+    ...    written on the source before the sink connects, should be fully replicated to the sink.
+    NettyReplication.Open_Source_Connection
+    ${padding} =    BuiltIn.Evaluate    "x" * ${LARGE_DATA_PADDING_LENGTH}
+    &{mapping} =    BuiltIn.Create_Dictionary    PADDING=${padding}
+    ${netty_source_session_alias} =    Resolve_Http_Session_For_Member
+    ...    member_index=${DEFAULT_NETTY_SOURCE_NODE_INDEX}
+    TemplatedRequests.Put_As_Json_Templated
+    ...    ${CARPEOPLE_DEV_FOLDER}/people-large
+    ...    mapping=${mapping}
+    ...    session=${netty_source_session_alias}
+    ...    iterations=${LARGE_DATA_ITEMS}
+    ...    http_timeout=60
+    Verify_Config_Is_Present
+    ...    ${CARPEOPLE_DEV_FOLDER}/people-large
+    ...    session=${netty_source_session_alias}
+    ...    mapping=${mapping}
+    ...    iterations=${LARGE_DATA_ITEMS}
+    ${netty_sink_session_alias} =    Resolve_Http_Session_For_Member
+    ...    member_index=${DEFAULT_NETTY_SINK_NODE_INDEXES}[0]
+    Verify_Config_Is_Not_Present
+    ...    ${CARPEOPLE_DEV_FOLDER}/people-large
+    ...    session=${netty_sink_session_alias}
+    ...    wait_time=5s
+    NettyReplication.Open_Sink_Connection
+    Verify_Config_Is_Present
+    ...    ${CARPEOPLE_DEV_FOLDER}/people-large
+    ...    session=${netty_sink_session_alias}
+    ...    mapping=${mapping}
+    ...    iterations=${LARGE_DATA_ITEMS}
+    ...    retries=20x
+
 Reconnect_After_Lost_Connection
     [Documentation]    Test if sink sucessfuly reconnects after lost connection and if changes made during lost connection are present on reconnected sink's datastore.
     NettyReplication.Setup_Netty_Replication
-    ClusterManagement.Isolate_Member_From_List_Or_All    @{DEFAULT_NETTY_SINK_NODE_INDEXES}[0]
+    ClusterManagement.Isolate_Member_From_List_Or_All    ${DEFAULT_NETTY_SINK_NODE_INDEXES}[0]
     &{mapping} =    BuiltIn.Create_Dictionary
     Put_Config_And_Verify    ${CARPEOPLE_DEV_FOLDER}/people    sink_node_indexes=@{EMPTY}    iterations=${5}
     ${netty_sink_session_alias} =    Resolve_Http_Session_For_Member
-    ...    member_index=@{DEFAULT_NETTY_SINK_NODE_INDEXES}[0]
+    ...    member_index=${DEFAULT_NETTY_SINK_NODE_INDEXES}[0]
     Verify_Config_Is_Not_Present
     ...    ${CARPEOPLE_DEV_FOLDER}/people
     ...    session=${netty_sink_session_alias}
     ...    wait_time=5s
-    ClusterManagement.Rejoin_Member_From_List_Or_All    @{DEFAULT_NETTY_SINK_NODE_INDEXES}[0]
+    ClusterManagement.Rejoin_Member_From_List_Or_All    ${DEFAULT_NETTY_SINK_NODE_INDEXES}[0]
     Verify_Config_Is_Present
     ...    ${CARPEOPLE_DEV_FOLDER}/people
     ...    session=${netty_sink_session_alias}
@@ -123,7 +158,7 @@ Change_Replication_Source
     NettyReplication.Teardown_Netty_Replication
     # switch source node 1 -> 3
     NettyReplication.Setup_Netty_Replication
-    ...    source_memeber_index=${ADDITIONAL_SOURCE_NODE_INDEX}
+    ...    source_member_index=${ADDITIONAL_SOURCE_NODE_INDEX}
     ...    sink_members_indexes=${DEFAULT_NETTY_SINK_NODE_INDEXES}
     &{mapping_newer} =    BuiltIn.Create_Dictionary
     Put_Config_And_Verify
@@ -132,7 +167,7 @@ Change_Replication_Source
     ...    iterations=${8}
     # check if data from old source was forgotten (removed)
     ${netty_sink_session_alias} =    Resolve_Http_Session_For_Member
-    ...    member_index=@{DEFAULT_NETTY_SINK_NODE_INDEXES}[0]
+    ...    member_index=${DEFAULT_NETTY_SINK_NODE_INDEXES}[0]
     Verify_Config_Is_Not_Present
     ...    ${CARPEOPLE_DEV_FOLDER}/people
     ...    session=${netty_sink_session_alias}
@@ -184,7 +219,7 @@ Clear_Data_On_All_Nodes_And_Restart
 
 Put_Config_And_Verify
     [Documentation]    Request put config on netty replicate source and verify changes has been made on both source and sinks.
-    [Arguments]    ${template_folder}    ${mapping}={}    ${source_node_index}=${DEFAULT_NETTY_SOURCE_NODE_INDEX}    ${sink_node_indexes}=${DEFAULT_NETTY_SINK_NODE_INDEXES}
+    [Arguments]    ${template_folder}    ${mapping}=&{EMPTY}    ${source_node_index}=${DEFAULT_NETTY_SOURCE_NODE_INDEX}    ${sink_node_indexes}=${DEFAULT_NETTY_SINK_NODE_INDEXES}
     ...    ${iterations}=${1}    ${iter_j_offset}=${0}
     ${netty_source_session_alias} =    Resolve_Http_Session_For_Member    member_index=${source_node_index}
     TemplatedRequests.Put_As_Json_Templated
@@ -210,14 +245,16 @@ Put_Config_And_Verify
 
 Verify_Config_Is_Present
     [Documentation]    Verify config is present on target node datastore by using templated request.
-    [Arguments]    ${template_folder}    ${session}    ${mapping}={}    ${iterations}=${1}    ${iter_j_offset}=${0}
+    [Arguments]    ${template_folder}    ${session}    ${mapping}=&{EMPTY}    ${iterations}=${1}    ${iter_j_offset}=${0}
+    ...    ${retries}=10x
     BuiltIn.Should_Not_Be_Empty    ${session}    Could not verify, session to node is not opened
-    BuiltIn.Wait_Until_Keyword_Succeeds    10x    3s    TemplatedRequests.Get_As_Json_Templated    ${template_folder}
-    ...    verify=True    session=${session}    iterations=${iterations}    iter_j_offset=${iter_j_offset}
+    BuiltIn.Wait_Until_Keyword_Succeeds    ${retries}    3s    TemplatedRequests.Get_As_Json_Templated    ${template_folder}
+    ...    mapping=${mapping}    verify=True    session=${session}    iterations=${iterations}
+    ...    iter_j_offset=${iter_j_offset}    log_response=False
 
 Delete_Config_And_Verify
     [Documentation]    Request delete config on netty replicate source and verify changes has been made on both source and sink.
-    [Arguments]    ${template_folder}    ${mapping}={}    ${source_node_index}=${DEFAULT_NETTY_SOURCE_NODE_INDEX}    ${sink_node_indexes}=${DEFAULT_NETTY_SINK_NODE_INDEXES}
+    [Arguments]    ${template_folder}    ${mapping}=&{EMPTY}    ${source_node_index}=${DEFAULT_NETTY_SOURCE_NODE_INDEX}    ${sink_node_indexes}=${DEFAULT_NETTY_SINK_NODE_INDEXES}
     ...    ${iterations}=${1}
     ${netty_source_session_alias} =    Resolve_Http_Session_For_Member    member_index=${source_node_index}
     TemplatedRequests.Delete_Templated    ${template_folder}    session=${netty_source_session_alias}
@@ -239,7 +276,7 @@ Verify_Config_Is_Not_Present
     [Documentation]    Verify config is not present on the target node datastore by using templated request. Should get return code 404 or 409.
     ...    removal - Retries until config is not present (for cases of cofig deletion when config migh be present at begining, but disapears later)
     ...    wait_time - Repeatedly checks for specific amount of time if config does not appear (for cases of config addition when config is not present, but might appear after some time)
-    [Arguments]    ${template_folder}    ${session}    ${mapping}={}    ${removal}=False    ${wait_time}=0s
+    [Arguments]    ${template_folder}    ${session}    ${mapping}=&{EMPTY}    ${removal}=False    ${wait_time}=0s
     BuiltIn.Should_Not_Be_Empty    ${session}    Could not verify, session to node is not opened
     ${uri} =    TemplatedRequests.Resolve_Text_From_Template_Folder
     ...    folder=${template_folder}
